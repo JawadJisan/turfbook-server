@@ -1,0 +1,33 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+
+
+const app = express();
+const port = process.env.PORT || 5000;
+
+// শুধু আমাদের client থেকে browser request আসতে পারবে
+app.use(cors({ origin: process.env.CLIENT_URL }));
+
+app.use(express.json());
+
+app.get('/', (req, res) => {
+    res.send('TurfBook server is running');
+});
+
+app.use((req, res) => {
+    res.status(404).send({ message: 'Route not found' });
+});
+
+// Express 5-এ async function-এর error নিজে থেকেই এখানে চলে আসে, try/catch লাগে না
+app.use((err, req, res, next) => {
+    console.error(err);
+    res.status(500).send({ message: 'Something went wrong' });
+});
+
+app.listen(port, () => {
+    console.log(`TurfBook server running on port ${port}`);
+});
+
+// Vercel-এ deploy করার জন্য export দরকার
+export default app;
