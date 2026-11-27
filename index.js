@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 
+import turfRoutes from './src/routes/turfs.js';
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -14,6 +15,9 @@ app.use(express.json());
 app.get('/', (req, res) => {
     res.send('TurfBook server is running');
 });
+
+// প্রতিটা feature-এর route আলাদা ফাইলে
+app.use('/turfs', turfRoutes);
 
 app.use((req, res) => {
     res.status(404).send({ message: 'Route not found' });
