@@ -4,6 +4,7 @@ import cors from 'cors';
 
 import turfRoutes from './src/routes/turfs.js';
 import bookingRoutes from './src/routes/bookings.js';
+import paymentRoutes from './src/routes/payments.js';
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -20,6 +21,7 @@ app.get('/', (req, res) => {
 // প্রতিটা feature-এর route আলাদা ফাইলে
 app.use('/turfs', turfRoutes);
 app.use('/bookings', bookingRoutes);
+app.use('/payments', paymentRoutes);
 
 app.use((req, res) => {
     res.status(404).send({ message: 'Route not found' });
