@@ -13,6 +13,13 @@ npm run dev            # http://localhost:5000
 npm run seed           # test accounts + sample turfs (client must be running)
 ```
 
+## Two versions of the same server
+
+- `main.js`: everything in one file (`npm run dev:main`)
+- `index.js` + `src/`: split into routes, middleware and database (`npm run dev`)
+
+Run one at a time; both use the same port.
+
 ## API
 
 | Route | Access |
