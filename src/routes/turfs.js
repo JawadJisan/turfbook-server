@@ -1,16 +1,21 @@
+// Turf API: public (list, details) এবং owner (নিজের turf CRUD)
+
 import { Router } from 'express';
 import { turfs, bookings, toObjectId } from '../db.js';
 import { verifyToken, verifyOwner } from '../middleware/auth.js';
 
+// Router = ছোট app; index.js এটাকে '/turfs' prefix-এ বসায়
 const router = Router();
 
 const SPORTS = ['Football', 'Cricket', 'Badminton', 'Basketball'];
 // public page-এ শুধু approved + active turf দেখাবে
 const PUBLIC = { status: 'approved', isActive: true };
 
+// HELPER: regex-এর বিশেষ অক্ষরের আগে \ বসায়।  g = সবগুলো, $& = মিলে যাওয়া অক্ষর
 // user-এর লেখা search text regex-এ দেওয়ার আগে special character escape করি
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// HELPER: body থেকে শুধু অনুমোদিত field নিয়ে যাচাই; বাতিল হলে null
 // client যা পাঠায় সব নিই না — শুধু অনুমোদিত field নিয়ে যাচাই করি।
 // নাহলে কেউ body-তে status: 'approved' পাঠিয়ে নিজেই approve করে নিত।
 const readTurfBody = (body = {}) => {
@@ -28,12 +33,14 @@ const readTurfBody = (body = {}) => {
     return valid ? data : null;
 };
 
+// search + filter + sort + pagination, সবই database query-তে
 // GET /turfs?search=&sport=&sort=price_asc|price_desc|newest&page=1&limit=9
 // Search, filter, sort, pagination — সবই database-এ হয় (Challenge requirement)
 router.get('/', async (req, res) => {
     const { search, sport, sort } = req.query;
     const query = { ...PUBLIC };
 
+    // $or: নাম অথবা এলাকায় আংশিক মিল
     if (search) {
         const regex = { $regex: escapeRegex(String(search)), $options: 'i' };
         query.$or = [{ name: regex }, { area: regex }];
@@ -46,6 +53,7 @@ router.get('/', async (req, res) => {
         newest: { createdAt: -1 },
     };
 
+    // limit সর্বোচ্চ ৫০; skip দিয়ে আগের page বাদ
     const limit = Math.min(Number(req.query.limit) || 9, 50);
     const page = Math.max(Number(req.query.page) || 1, 1);
 
@@ -91,6 +99,7 @@ router.get('/:id/booked-slots', async (req, res) => {
     res.send(result.map((b) => b.slot));
 });
 
+// নতুন turf সবসময় pending; owner-এর তথ্য token থেকে
 router.post('/', verifyToken, verifyOwner, async (req, res) => {
     const data = readTurfBody(req.body);
     if (!data) return res.status(400).send({ message: 'All fields are required' });
@@ -108,6 +117,7 @@ router.post('/', verifyToken, verifyOwner, async (req, res) => {
     res.status(201).send(result);
 });
 
+// filter-এ ownerId = ownership check
 router.patch('/:id', verifyToken, verifyOwner, async (req, res) => {
     const _id = toObjectId(req.params.id);
     const data = readTurfBody(req.body);

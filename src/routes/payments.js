@@ -1,8 +1,11 @@
+// Stripe: ১) checkout session বানানো  ২) ফিরে এলে যাচাই করে save  ৩) history
+
 import { Router } from 'express';
 import Stripe from 'stripe';
 import { bookings, payments, toObjectId } from '../db.js';
 import { verifyToken, verifyPlayer } from '../middleware/auth.js';
 
+// secret key শুধু server-এ
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const router = Router();
 
@@ -29,6 +32,7 @@ router.post('/checkout', verifyToken, verifyPlayer, async (req, res) => {
                 },
             },
         ],
+        // {CHECKOUT_SESSION_ID} Stripe নিজে বসায়
         // metadata পরে ফেরত আসে — কোন booking-এর টাকা তা এখান থেকে জানি
         metadata: { bookingId: booking._id.toString(), playerId: req.user.id },
         success_url: `${process.env.CLIENT_URL}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
@@ -52,6 +56,7 @@ router.post('/checkout-verify', verifyToken, verifyPlayer, async (req, res) => {
         return res.status(402).send({ message: 'Payment not completed' });
     }
 
+    // session বানানোর সময় যা রেখেছিলাম তা ফেরত পাই
     const { bookingId } = session.metadata;
     const booking = await bookings.findOne({ _id: toObjectId(bookingId) });
     if (!booking) return res.status(404).send({ message: 'Booking not found' });
@@ -82,6 +87,7 @@ router.post('/checkout-verify', verifyToken, verifyPlayer, async (req, res) => {
     res.send(await payments.findOne({ bookingId }));
 });
 
+// শুধু নিজের payment
 router.get('/my', verifyToken, verifyPlayer, async (req, res) => {
     const result = await payments.find({ playerId: req.user.id }).sort({ paidAt: -1 }).toArray();
     res.send(result);

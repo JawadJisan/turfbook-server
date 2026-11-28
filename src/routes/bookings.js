@@ -1,3 +1,5 @@
+// Booking API: player অনুরোধ ও cancel করে, owner confirm/reject/complete করে
+
 import { Router } from 'express';
 import { turfs, bookings, toObjectId } from '../db.js';
 import { verifyToken, verifyPlayer, verifyOwner } from '../middleware/auth.js';
@@ -19,6 +21,7 @@ const OWNER_TRANSITIONS = {
     completed: 'confirmed',
 };
 
+// turf, তারিখ, slot, phone যাচাই করে insert
 router.post('/', verifyToken, verifyPlayer, async (req, res) => {
     const { turfId, date, slot, phone, note } = req.body || {};
 
@@ -26,6 +29,7 @@ router.post('/', verifyToken, verifyPlayer, async (req, res) => {
     const turf = _id && (await turfs.findOne({ _id, status: 'approved', isActive: true }));
     if (!turf) return res.status(404).send({ message: 'Turf not available' });
 
+    // en-CA = YYYY-MM-DD আকার, তাই string হিসেবে তুলনা করা যায়
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' }); // YYYY-MM-DD
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today) {
         return res.status(400).send({ message: 'Choose today or a future date' });
@@ -33,6 +37,7 @@ router.post('/', verifyToken, verifyPlayer, async (req, res) => {
     if (!SLOTS.includes(slot)) return res.status(400).send({ message: 'Invalid time slot' });
     if (!phone) return res.status(400).send({ message: 'Phone number is required' });
 
+    // duplicate slot হলে unique index code 11000 দেয় -> 409
     try {
         const result = await bookings.insertOne({
             turfId,
@@ -76,6 +81,7 @@ router.get('/owner', verifyToken, verifyOwner, async (req, res) => {
     res.send(result);
 });
 
+// filter: আমার + pending
 router.patch('/:id/cancel', verifyToken, verifyPlayer, async (req, res) => {
     const _id = toObjectId(req.params.id);
     if (!_id) return res.status(400).send({ message: 'Invalid id' });
@@ -94,6 +100,7 @@ router.patch('/:id/cancel', verifyToken, verifyPlayer, async (req, res) => {
 router.patch('/:id/status', verifyToken, verifyOwner, async (req, res) => {
     const _id = toObjectId(req.params.id);
     const { status } = req.body || {};
+    // Object.hasOwn: অজানা status (যেমন "toString") বাতিল
     const requiredCurrent = Object.hasOwn(OWNER_TRANSITIONS, status) && OWNER_TRANSITIONS[status];
     if (!_id || !requiredCurrent) return res.status(400).send({ message: 'Invalid request' });
 

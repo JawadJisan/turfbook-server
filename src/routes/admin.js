@@ -1,3 +1,5 @@
+// Admin API। router.use দিয়ে সব route একবারে protected
+
 import { Router } from 'express';
 import { users, turfs, bookings, payments, toObjectId } from '../db.js';
 import { verifyToken, verifyAdmin } from '../middleware/auth.js';
@@ -7,8 +9,10 @@ const router = Router();
 // এই router-এর সব route-এ আগে token, তারপর admin যাচাই হবে
 router.use(verifyToken, verifyAdmin);
 
+// HELPER: search text-এর regex বিশেষ অক্ষর escape
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// Promise.all: ছয়টা query একসাথে।  aggregate $group দিয়ে যোগ ও গণনা
 router.get('/stats', async (req, res) => {
     const [totalUsers, totalTurfs, pendingTurfs, totalBookings, revenue, bySport] = await Promise.all([
         users.countDocuments(),
@@ -41,6 +45,7 @@ router.get('/users', async (req, res) => {
     res.send(result);
 });
 
+// অনুমোদিত role যাচাই; নিজের role বদলানো নিষেধ
 router.patch('/users/:id/role', async (req, res) => {
     const _id = toObjectId(req.params.id);
     const { role } = req.body || {};

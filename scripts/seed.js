@@ -1,3 +1,5 @@
+// Test data বানানোর script (server চলার অংশ নয়)
+
 /*
   Test account ও sample data বানায়। আগে client (Next.js) চালু রাখতে হবে,
   কারণ account Better Auth দিয়ে sign up করা হয় (password ঠিকভাবে hash হওয়ার জন্য)।
@@ -16,6 +18,7 @@ const accounts = [
     { name: 'Karim Player', email: 'player@turfbook.test', role: 'player' },
 ];
 
+// আগে থেকে থাকলে বাদ (continue), তাই বারবার চালানো নিরাপদ
 for (const account of accounts) {
     if (await users.findOne({ email: account.email })) continue;
 
@@ -29,6 +32,7 @@ for (const account of accounts) {
     await users.updateOne({ email: account.email }, { $set: { role: account.role } });
 }
 
+// turf না থাকলে তবেই sample ঢোকাই
 if ((await turfs.countDocuments()) === 0) {
     const owner = await users.findOne({ email: 'owner@turfbook.test' });
     const image = (id) => `https://images.unsplash.com/${id}?w=900&q=70`;
@@ -59,4 +63,5 @@ if ((await turfs.countDocuments()) === 0) {
 }
 
 console.log('Seed complete. Accounts:', accounts.map((a) => a.email).join(', '));
+// connection বন্ধ না করলে script শেষ হতো না
 await client.close();
