@@ -63,24 +63,20 @@ router.post('/checkout-verify', verifyToken, verifyPlayer, async (req, res) => {
 
     // page reload করলে payment যেন দুইবার save না হয়
     if (!(await payments.findOne({ bookingId }))) {
-        try {
-            await payments.insertOne({
-                sessionId,
-                bookingId,
-                transactionId: session.payment_intent,
-                amount: session.amount_total / 100,
-                currency: session.currency,
-                playerId: booking.playerId,
-                playerName: booking.playerName,
-                playerEmail: booking.playerEmail,
-                ownerId: booking.ownerId,
-                turfName: booking.turfName,
-                status: 'paid',
-                paidAt: new Date(),
-            });
-        } catch (err) {
-            if (err.code !== 11000) throw err; // একই সাথে দুটো request (unique index আটকায়)
-        }
+        await payments.insertOne({
+            sessionId,
+            bookingId,
+            transactionId: session.payment_intent,
+            amount: session.amount_total / 100,
+            currency: session.currency,
+            playerId: booking.playerId,
+            playerName: booking.playerName,
+            playerEmail: booking.playerEmail,
+            ownerId: booking.ownerId,
+            turfName: booking.turfName,
+            status: 'paid',
+            paidAt: new Date(),
+        });
     }
 
     await bookings.updateOne({ _id: booking._id }, { $set: { paymentStatus: 'paid' } });

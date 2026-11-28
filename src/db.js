@@ -17,21 +17,6 @@ export const turfs = db.collection('turfs');
 export const bookings = db.collection('bookings');
 export const payments = db.collection('payments');
 
-// unique index: একই মানের দ্বিতীয় document আটকায়।
-// partialFilterExpression: শুধু holdsSlot: true booking-এ নিয়ম খাটে
-// Unique index = database নিজেই duplicate আটকাবে।
-// দুইজন একই সময়ে request পাঠালেও একজনই সফল হবে।
-Promise.all([
-    // একই turf + date + slot-এ একটাই চালু booking
-    bookings.createIndex(
-        { turfId: 1, date: 1, slot: 1 },
-        { unique: true, partialFilterExpression: { holdsSlot: true } },
-    ),
-    // একই payment দুইবার save হবে না
-    payments.createIndex({ sessionId: 1 }, { unique: true }),
-    payments.createIndex({ bookingId: 1 }, { unique: true }),
-]).catch((err) => console.error('Index creation failed:', err.message));
-
 // HELPER: regex /^[a-f\d]{24}$/i = শুরু থেকে শেষ পর্যন্ত ঠিক ২৪টা hex অক্ষর।
 // ঠিক হলে ObjectId, ভুল হলে null (server crash/500 এড়াতে)
 // ভুল id দিলে new ObjectId() error দেয়, তাই আগে যাচাই করি

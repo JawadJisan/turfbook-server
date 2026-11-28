@@ -46,20 +46,6 @@ const turfs = database.collection('turfs');
 const bookings = database.collection('bookings');
 const payments = database.collection('payments');
 
-// index = বইয়ের সূচিপত্র। unique index একই মানের দ্বিতীয় document ঢুকতে দেয় না।
-// partialFilterExpression: শুধু holdsSlot: true booking-এর উপর নিয়ম খাটবে,
-//   তাই cancel/reject হওয়া slot আবার book করা যায়।
-// Promise.all: তিনটা কাজ একসাথে চালায়
-// unique index: database নিজেই duplicate আটকায়
-Promise.all([
-    bookings.createIndex(
-        { turfId: 1, date: 1, slot: 1 },
-        { unique: true, partialFilterExpression: { holdsSlot: true } },
-    ),
-    payments.createIndex({ sessionId: 1 }, { unique: true }),
-    payments.createIndex({ bookingId: 1 }, { unique: true }),
-]).catch((err) => console.error('Index creation failed:', err.message));
-
 // HELPER toObjectId: URL থেকে id আসে string হিসেবে, database-এ থাকে ObjectId।
 // regex  /^[a-f\d]{24}$/i  মানে:
 //   ^ শুরু,  [a-f\d] = a-f অথবা 0-9,  {24} = ঠিক ২৪টা,  $ শেষ,  i = ছোট/বড় হাতের দুটোই
@@ -288,33 +274,30 @@ app.post('/bookings', verifyToken, verifyPlayer, async (req, res) => {
     if (!SLOTS.includes(slot)) return res.status(400).send({ message: 'Invalid time slot' });
     if (!phone) return res.status(400).send({ message: 'Phone number is required' });
 
-    // আগে খুঁজে পরে insert করলে দুইজন একসাথে ঢুকে যেতে পারত। তাই সরাসরি insert,
-    // duplicate হলে unique index error code 11000 দেয়; 409 = conflict
-    try {
-        const result = await bookings.insertOne({
-            turfId,
-            turfName: turf.name,
-            turfImage: turf.image,
-            area: turf.area,
-            price: turf.pricePerSlot, // ⚠️ দাম database থেকে
-            ownerId: turf.ownerId,
-            playerId: req.user.id,
-            playerName: req.user.name,
-            playerEmail: req.user.email,
-            date,
-            slot,
-            phone: String(phone),
-            note: String(note || ''),
-            status: 'pending',
-            paymentStatus: 'unpaid',
-            holdsSlot: true,
-            createdAt: new Date(),
-        });
-        res.status(201).send(result);
-    } catch (err) {
-        if (err.code === 11000) return res.status(409).send({ message: 'This slot is already booked' });
-        throw err;
-    }
+    // একই turf + date + slot আগে থেকে booked কিনা দেখি (409 = conflict)
+    const booked = await bookings.findOne({ turfId, date, slot, holdsSlot: true });
+    if (booked) return res.status(409).send({ message: 'This slot is already booked' });
+
+    const result = await bookings.insertOne({
+        turfId,
+        turfName: turf.name,
+        turfImage: turf.image,
+        area: turf.area,
+        price: turf.pricePerSlot, // ⚠️ দাম database থেকে
+        ownerId: turf.ownerId,
+        playerId: req.user.id,
+        playerName: req.user.name,
+        playerEmail: req.user.email,
+        date,
+        slot,
+        phone: String(phone),
+        note: String(note || ''),
+        status: 'pending',
+        paymentStatus: 'unpaid',
+        holdsSlot: true,
+        createdAt: new Date(),
+    });
+    res.status(201).send(result);
 });
 
 // কার booking সেটা token থেকে; URL থেকে নয়
@@ -408,24 +391,20 @@ app.post('/payments/checkout-verify', verifyToken, verifyPlayer, async (req, res
 
     // reload করলে যেন দুইবার save না হয়
     if (!(await payments.findOne({ bookingId }))) {
-        try {
-            await payments.insertOne({
-                sessionId,
-                bookingId,
-                transactionId: session.payment_intent,
-                amount: session.amount_total / 100,
-                currency: session.currency,
-                playerId: booking.playerId,
-                playerName: booking.playerName,
-                playerEmail: booking.playerEmail,
-                ownerId: booking.ownerId,
-                turfName: booking.turfName,
-                status: 'paid',
-                paidAt: new Date(),
-            });
-        } catch (err) {
-            if (err.code !== 11000) throw err;
-        }
+        await payments.insertOne({
+            sessionId,
+            bookingId,
+            transactionId: session.payment_intent,
+            amount: session.amount_total / 100,
+            currency: session.currency,
+            playerId: booking.playerId,
+            playerName: booking.playerName,
+            playerEmail: booking.playerEmail,
+            ownerId: booking.ownerId,
+            turfName: booking.turfName,
+            status: 'paid',
+            paidAt: new Date(),
+        });
     }
 
     await bookings.updateOne({ _id: booking._id }, { $set: { paymentStatus: 'paid' } });

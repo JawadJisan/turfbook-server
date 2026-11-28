@@ -37,36 +37,31 @@ router.post('/', verifyToken, verifyPlayer, async (req, res) => {
     if (!SLOTS.includes(slot)) return res.status(400).send({ message: 'Invalid time slot' });
     if (!phone) return res.status(400).send({ message: 'Phone number is required' });
 
-    // duplicate slot হলে unique index code 11000 দেয় -> 409
-    try {
-        const result = await bookings.insertOne({
-            turfId,
-            // turf পরে edit/delete হলেও booking-এর তথ্য ঠিক থাকবে, তাই copy রাখি
-            turfName: turf.name,
-            turfImage: turf.image,
-            area: turf.area,
-            price: turf.pricePerSlot, // ⚠️ দাম সবসময় database থেকে, client থেকে নয়
-            ownerId: turf.ownerId,
-            playerId: req.user.id,
-            playerName: req.user.name,
-            playerEmail: req.user.email,
-            date,
-            slot,
-            phone: String(phone),
-            note: String(note || ''),
-            status: 'pending',
-            paymentStatus: 'unpaid',
-            holdsSlot: true,
-            createdAt: new Date(),
-        });
-        res.status(201).send(result);
-    } catch (err) {
-        // 11000 = unique index ভেঙেছে, মানে slot আগেই booked
-        if (err.code === 11000) {
-            return res.status(409).send({ message: 'This slot is already booked' });
-        }
-        throw err;
-    }
+    // একই turf + date + slot আগে থেকে booked কিনা দেখি (409 = conflict)
+    const booked = await bookings.findOne({ turfId, date, slot, holdsSlot: true });
+    if (booked) return res.status(409).send({ message: 'This slot is already booked' });
+
+    const result = await bookings.insertOne({
+        turfId,
+        // turf পরে edit/delete হলেও booking-এর তথ্য ঠিক থাকবে, তাই copy রাখি
+        turfName: turf.name,
+        turfImage: turf.image,
+        area: turf.area,
+        price: turf.pricePerSlot, // ⚠️ দাম সবসময় database থেকে, client থেকে নয়
+        ownerId: turf.ownerId,
+        playerId: req.user.id,
+        playerName: req.user.name,
+        playerEmail: req.user.email,
+        date,
+        slot,
+        phone: String(phone),
+        note: String(note || ''),
+        status: 'pending',
+        paymentStatus: 'unpaid',
+        holdsSlot: true,
+        createdAt: new Date(),
+    });
+    res.status(201).send(result);
 });
 
 // নিজের booking — id URL থেকে না নিয়ে token থেকে নিই,
